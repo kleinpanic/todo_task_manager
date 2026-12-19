@@ -63,7 +63,7 @@ typedef struct {
 } Action;
 
 // Function prototypes
-void add_task(Task **tasks, int *count, int *capacity, const char *title, const char *category, const char *due_date, RecurrenceType recurrence, int priority);
+void add_task(Task **tasks, int *count, int *capacity);
 void remove_task(Task **tasks, int *count, int index);
 void edit_task(Task *task);
 void load_tasks(Task **tasks, int *count, int *capacity);
@@ -82,6 +82,7 @@ int is_task_due_soon(Task task);
 int parse_date(const char *date_str, struct tm *date);
 void format_date(char *buffer, size_t size, struct tm *date);
 RecurrenceType parse_recurrence(const char *str);
+int recurrence_index(const char *str);
 void show_help();
 void ensure_capacity(Task **tasks, int *capacity, int needed);
 void undo_last_action(Task **tasks, int *count, int *capacity);

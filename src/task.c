@@ -228,8 +228,10 @@ int is_task_due_soon(Task task) {
     return (seconds_difference <= 86400 && seconds_difference >= 0);  // Task due in the next 24 hours
 }
 
-void add_task(Task **tasks, int *count, int *capacity, const char *title, const char *category, const char *due_date_str, RecurrenceType recurrence, int priority) {
+void add_task(Task **tasks, int *count, int *capacity) {
     ensure_capacity(tasks, capacity, *count + 1);
+
+    RecurrenceType recurrence = RECURRENCE_NONE;
 
     char temp_title[MAX_TITLE_LEN];
     char temp_category[MAX_CATEGORY_LEN];
@@ -274,9 +276,13 @@ void add_task(Task **tasks, int *count, int *capacity, const char *title, const 
     // Recurrence input with validation
     while (1) {
         get_input_and_clear(temp_recurrence, MAX_RECURRENCE_LEN, "Enter recurrence (none, daily, weekly, biweekly, monthly, yearly): ");
-        RecurrenceType rec = parse_recurrence(temp_recurrence);
+        if (strlen(temp_recurrence) == 0) {
+            recurrence = RECURRENCE_NONE;  // Blank input means no recurrence
+            break;
+        }
+        int rec = recurrence_index(temp_recurrence);
         if (rec != -1) {
-            recurrence = rec;
+            recurrence = (RecurrenceType)rec;
             break;
         } else {
             mvprintw(LINES - 2, 0, "Invalid recurrence. Please try again.");
@@ -395,9 +401,9 @@ void edit_task(Task *task) {
         if (strlen(recurrence_input) == 0) {
             break;
         } else {
-            RecurrenceType rec = parse_recurrence(recurrence_input);
+            int rec = recurrence_index(recurrence_input);
             if (rec != -1) {
-                task->recurrence = rec;
+                task->recurrence = (RecurrenceType)rec;
                 break;
             } else {
                 mvprintw(LINES - 2, 0, "Invalid recurrence. Please try again.");
@@ -646,14 +652,20 @@ void format_date(char *buffer, size_t size, struct tm *date) {
     strftime(buffer, size, "%Y-%m-%d", date);
 }
 
-RecurrenceType parse_recurrence(const char *str) {
-    for (int i = 0; i < sizeof(recurrence_strings)/sizeof(recurrence_strings[0]); i++) {
+// Returns the index of a recurrence name, or -1 if the name is unknown
+int recurrence_index(const char *str) {
+    for (size_t i = 0; i < sizeof(recurrence_strings)/sizeof(recurrence_strings[0]); i++) {
         if (strcmp(str, recurrence_strings[i]) == 0) {
-            return (RecurrenceType)i;
+            return (int)i;
         }
     }
-    // Return RECURRENCE_NONE instead of -1
-    return RECURRENCE_NONE;
+    return -1;
+}
+
+// Lenient parse used when loading the tasks file: unknown names become "none"
+RecurrenceType parse_recurrence(const char *str) {
+    int i = recurrence_index(str);
+    return i == -1 ? RECURRENCE_NONE : (RecurrenceType)i;
 }
 
 void undo_last_action(Task **tasks, int *count, int *capacity) {
@@ -742,11 +754,14 @@ char *get_database_path() {
     char *home = getenv("HOME");
     snprintf(file_path, sizeof(file_path), "%s/%s", home, LOCAL_FILE_PATH);
 
-    // Ensure the directory exists, create it if not
-    char dir_path[512];
-    snprintf(dir_path, sizeof(dir_path), "%s/.local/share/todo", home);
-    if (access(dir_path, F_OK) != 0) {
-        mkdir(dir_path, 0755);  // Create the directory with appropriate permissions
+    // Ensure the data directory (and its parents) exists, create it if not
+    const char *dirs[] = {".local", ".local/share", ".local/share/todo"};
+    for (size_t i = 0; i < sizeof(dirs)/sizeof(dirs[0]); i++) {
+        char dir_path[512];
+        snprintf(dir_path, sizeof(dir_path), "%s/%s", home, dirs[i]);
+        if (access(dir_path, F_OK) != 0) {
+            mkdir(dir_path, 0755);
+        }
     }
 
     // Check if the tasks.txt file exists, create if not
@@ -755,13 +770,6 @@ char *get_database_path() {
         if (fd != -1) {
             close(fd);  // Close the file after creating it
         }
-    }
-
-    // Ensure the log file directory exists
-    char log_dir_path[512];
-    snprintf(log_dir_path, sizeof(log_dir_path), "%s/.local/share/todo", home);
-    if (access(log_dir_path, F_OK) != 0) {
-        mkdir(log_dir_path, 0755);  // Create directory if it doesn't exist
     }
 
     return file_path;

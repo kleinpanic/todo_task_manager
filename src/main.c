@@ -34,6 +34,10 @@ void get_input_and_clear(char *buffer, int size, const char *prompt) {
     getnstr(buffer, size - 1);  // Get user input
     noecho();
     buffer[size - 1] = '\0';  // Null-terminate the string
+    // Tabs and newlines would break the tab-separated tasks file, so replace them
+    for (char *p = buffer; *p; p++) {
+        if (*p == '\t' || *p == '\n' || *p == '\r') *p = ' ';
+    }
     clear();  // Clear the entire screen after each input
     refresh();
 }
@@ -112,7 +116,7 @@ int main() {
                 if (selected_task > 0) selected_task--;
                 break;
             case 'a':
-                add_task(&tasks, &task_count, &task_capacity, "", "", "", RECURRENCE_NONE, 0);
+                add_task(&tasks, &task_count, &task_capacity);
                 update_task_ids(tasks, task_count);
                 action_counter++;
                 if (action_counter >= ACTIONS_BEFORE_AUTOSAVE) {
