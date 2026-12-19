@@ -1,6 +1,8 @@
 # Todo CLI Application
 
-A command-line based todo list application built with C and ncurses. This application allows you to manage tasks directly from your terminal with an intuitive interface.
+[![CI](https://github.com/kleinpanic/todo_task_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/kleinpanic/todo_task_manager/actions/workflows/ci.yml)
+
+A terminal todo list application built with C and ncurses. Manage tasks directly from your terminal with vim-style keys.
 
 ## Table of Contents
 
@@ -16,36 +18,34 @@ A command-line based todo list application built with C and ncurses. This applic
 - [Additional Information](#additional-information)
 - [Uninstallation](#uninstallation)
 - [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
-- **Add Tasks**: Create new tasks with a title, category, due date, priority, and recurrence.
-- **Edit Tasks**: Modify existing tasks.
-- **Delete Tasks**: Remove tasks from your list.
-- **Complete Tasks**: Mark tasks as completed or pending.
-- **Search Tasks**: Find tasks by their title.
-- **Sort Tasks**: Sort tasks by priority or due date.
-- **Undo Actions**: Undo the last action performed.
-- **Recurring Tasks**: Set tasks to recur at specified intervals.
-- **Color-coded Tasks**: Visual cues for overdue or due soon tasks.
-- **Persistent Storage**: Tasks are saved between sessions.
+- **Add Tasks**: Create new tasks with a title, category, due date, recurrence and priority.
+- **Edit Tasks**: Modify existing tasks; blank input keeps the current value.
+- **Delete Tasks**: Remove tasks from your list (asks for confirmation).
+- **Complete Tasks**: Toggle a task between completed `[X]` and pending `[ ]`.
+- **Search Tasks**: Jump to the first task whose title contains your search text (case-sensitive).
+- **Sort Tasks**: Sort tasks by priority or due date, toggling the direction each time.
+- **Undo Actions**: Undo the last add, delete, edit or completion toggle (up to 100 actions).
+- **Recurring Tasks**: Completing a recurring task moves its due date forward by its interval.
+- **Color-coded Tasks**: Overdue tasks show in red, tasks due within 24 hours in yellow.
+- **Persistent Storage**: Tasks are saved every 5 actions and when you quit with `q`.
 
 ## Installation
 
 ### Dependencies
 
-Ensure that you have the following dependencies installed on your system:
-
-- **gcc**: GNU Compiler Collection for compiling the C code.
-- **make**: Utility for directing compilation.
-- **ncurses**: Library for creating text-based user interfaces.
-- **pthread**: POSIX threads library for multi-threading support.
+- **gcc** and **make**
+- **ncurses** development headers
+- A terminal that supports color (the app exits if it doesn't)
 
 **On Debian/Ubuntu:**
 
 ```bash
 sudo apt-get update
-sudo apt-get install build-essential libncurses5-dev libpthread-stubs0-dev
+sudo apt-get install build-essential libncurses-dev
 ```
 
 **On Fedora:**
@@ -62,40 +62,41 @@ sudo pacman -S base-devel ncurses
 
 ### Building the Application
 
-1. **Clone the Repository**
+```bash
+git clone https://github.com/kleinpanic/todo_task_manager.git
+cd todo_task_manager/build
+make
+```
 
-   ```bash
-   git clone https://github.com/kleinpanic/todo_task_manager.git
-   cd todo_task_manager
-   ```
-
-2. **Build the Application**
-
-   ```bash
-   make
-   ```
-
-   This will compile the source code and create the executable in the `build/` directory.
+The Makefile lives in `build/`. It writes object files to `obj/` and the executable to `build/binary/todo`.
 
 ### Installing the Application
 
-Optionally, you can install the application system-wide:
+**With the install script** (checks and offers to install dependencies, builds, then installs):
+
+```bash
+./install.sh
+```
+
+It asks whether to install globally (`/usr/local/bin/todo`, uses sudo) or locally (`~/.local/bin/todo`). Supported: Debian/Ubuntu, Fedora/RHEL, Arch and macOS (macOS needs [Homebrew](https://brew.sh) already installed).
+
+**Or by hand**, from the `build/` directory:
 
 ```bash
 sudo make install
 ```
 
-This will copy the executable to `/usr/local/bin/todo` and make it accessible from anywhere in your terminal.
+This copies the executable to `/usr/local/bin/todo`.
 
 ## Usage
 
-Run the application from the `build/` directory:
+Run it from the `build/` directory:
 
 ```bash
-./todo
+./binary/todo
 ```
 
-Or, if installed system-wide:
+Or, if installed:
 
 ```bash
 todo
@@ -108,39 +109,39 @@ todo
   - `k`: Move up in the task list.
 - **Actions**
   - `a`: Add a new task.
-  - `d`: Delete the selected task.
+  - `d`: Delete the selected task (confirm with `y`).
   - `e`: Edit the selected task.
   - `c`: Toggle completion status of the selected task.
   - `s`: Search for a task by title.
-  - `P`: Sort tasks by priority (toggle ascending/descending).
-  - `S`: Sort tasks by due date (toggle ascending/descending).
+  - `P`: Sort by priority. The first press puts priority 1 first; pressing again reverses it.
+  - `S`: Sort by due date. The first press puts the earliest date first; pressing again reverses it. Tasks with no due date go last.
   - `u`: Undo the last action.
   - `h`: Show the help menu.
-  - `q`: Quit the application.
+  - `q`: Save and quit.
+
+Quit with `q` to make sure everything is saved. Killing the app (for example with Ctrl+C) loses any changes made since the last autosave.
 
 ### Task Fields
 
-When adding or editing a task, you'll be prompted for the following information:
+When adding or editing a task, you'll be prompted for:
 
-- **Title**: A brief description of the task (cannot be empty).
-- **Category**: The category or project the task belongs to (cannot be empty).
-- **Due Date**: The due date in `YYYY-MM-DD` format or `N/A` if not applicable.
-- **Recurrence**: How often the task recurs (`none`, `daily`, `weekly`, `biweekly`, `monthly`, `yearly`).
-- **Priority**: An integer between 1 (highest priority) and 5 (lowest priority).
+- **Title**: A brief description of the task (cannot be empty when adding).
+- **Category**: The category or project the task belongs to (cannot be empty when adding).
+- **Due Date**: `YYYY-MM-DD`, or leave blank for `N/A`.
+- **Recurrence**: `none`, `daily`, `weekly`, `biweekly`, `monthly` or `yearly` (lowercase). Leave blank for `none`.
+- **Priority**: An integer from 1 (highest) to 5 (lowest).
 
 ## Data Storage
 
-Your tasks are stored in a plain text file located at:
+Tasks are stored in a tab-separated text file:
 
 ```
 ~/.local/share/todo/tasks.txt
 ```
 
-The application ensures that this directory and file are created if they do not exist.
+Each line holds: id, title, category, priority, completed (0/1), due date, recurrence. The directory and file are created on first run if they don't exist.
 
-**Log File**
-
-Any logs or error messages are recorded in:
+Actions and errors are logged to:
 
 ```
 ~/.local/share/todo/todo_app.log
@@ -148,32 +149,37 @@ Any logs or error messages are recorded in:
 
 ## Additional Information
 
-- **Customizing Colors**: You can modify the color schemes used for task highlighting by editing the `init_ncurses()` function in `task.c`. Adjust the `init_pair` functions to change colors as desired.
-
-- **Extending Functionality**: Feel free to fork the repository and add new features or improve existing ones. Contributions are welcome!
+- **Customizing Colors**: The color pairs are set in `init_ncurses()` in `src/task.c`. Adjust the `init_pair` calls to change them. Priority-based coloring is present but commented out in `display_tasks()`.
+- **Undo after sorting**: Undo remembers tasks by their position in the list, so undoing an action made before a sort can affect the wrong task.
 
 ## Uninstallation
 
-To remove the application and its associated files:
-
 1. **Remove the Executable**
 
-   If installed system-wide:
+   Global install (from the `build/` directory):
 
    ```bash
    sudo make uninstall
    ```
 
-2. **Delete Configuration and Data Files**
+   Local install:
+
+   ```bash
+   rm ~/.local/bin/todo
+   ```
+
+2. **Delete Data Files**
 
    ```bash
    rm -rf ~/.local/share/todo
    ```
 
-   **Warning**: This will permanently delete all your saved tasks.
+   **Warning**: This permanently deletes all your saved tasks.
 
 ## Contributing
 
-Contributions are welcome! If you have ideas for new features or improvements, feel free to fork the repository and submit a pull request. Let's make this application even better together.
+Contributions are welcome! If you have ideas for new features or improvements, feel free to fork the repository and submit a pull request.
 
----
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
